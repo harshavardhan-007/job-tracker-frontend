@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import JobForm from './components/JobForm.jsx'
+import ConfirmDialog from './components/ConfirmDialog.jsx'
 import { api } from './api.js'
 import { normalizeStatus, STATUS_OPTIONS } from './constants.js'
 
@@ -10,6 +11,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [modal, setModal] = useState({ open: false, job: null })
+  const [confirmDelete, setConfirmDelete] = useState({ open: false, job: null })
   const [toast, setToast] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
@@ -57,11 +59,17 @@ export default function App() {
     }
   }
 
-  async function handleDeleteJob(id) {
-    if (!window.confirm('Delete this job?')) return
+  function requestDeleteJob(job) {
+    setConfirmDelete({ open: true, job })
+  }
+
+  async function confirmDeleteJob() {
+    const job = confirmDelete.job
+    if (!job) return
+    setConfirmDelete({ open: false, job: null })
     try {
-      await api.deleteJob(id)
-      setJobs(prev => prev.filter(j => j._id !== id))
+      await api.deleteJob(job._id)
+      setJobs(prev => prev.filter(j => j._id !== job._id))
       showToast('Job deleted')
     } catch {
       showToast('Failed to delete', 'error')
@@ -183,7 +191,7 @@ export default function App() {
                   <span>Applied {formatDate(job.date_applied)}</span>
                   <div className="job-card-actions">
                     <button className="btn btn-ghost" onClick={() => setModal({ open: true, job })}>Edit</button>
-                    <button className="btn btn-danger" onClick={() => handleDeleteJob(job._id)}>Delete</button>
+                    <button className="btn btn-danger" onClick={() => requestDeleteJob(job)}>Delete</button>
                   </div>
                 </div>
               </article>
@@ -197,6 +205,20 @@ export default function App() {
         onClose={() => setModal({ open: false, job: null })}
         onSave={handleSaveJob}
         initial={modal.job}
+      />
+
+      <ConfirmDialog
+        open={confirmDelete.open}
+        title="Delete this job?"
+        message={
+          confirmDelete.job
+            ? `This will permanently remove ${confirmDelete.job.role} at ${confirmDelete.job.company}.`
+            : ''
+        }
+        confirmLabel="Delete"
+        danger
+        onConfirm={confirmDeleteJob}
+        onCancel={() => setConfirmDelete({ open: false, job: null })}
       />
 
       {toast && (
